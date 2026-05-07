@@ -1,22 +1,21 @@
-export default function IntroScreen({
-  onStartLearning, onStartPractice, onStartChallenge,
-  learningComplete, practiceComplete, audioEnabled, onToggleAudio
-}) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', padding: 24, textAlign: 'center', gap: 8 }}>
-      {/* Audio toggle */}
-      <button onClick={onToggleAudio} className="btn btn-sm btn-outline"
-        style={{ position: 'fixed', top: 16, right: 16, zIndex: 100 }}>
-        {audioEnabled ? '🔊 Sound On' : '🔇 Sound Off'}
-      </button>
+const JOURNEY_PHASES = [
+  { icon: '🔍', label: 'Wonder', desc: 'Spark your curiosity' },
+  { icon: '📖', label: 'Story', desc: 'Hear the tale' },
+  { icon: '🧪', label: 'Simulate', desc: 'Explore & discover' },
+  { icon: '🎮', label: 'Play', desc: 'Test your skills' },
+  { icon: '📓', label: 'Reflect', desc: 'What did you learn?' },
+];
 
+export default function IntroScreen({ onStart, audioEnabled, onToggleAudio }) {
+  return (
+    <div className="intro-screen">
       {/* Curriculum badge */}
-      <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(10px)', padding: '8px 24px', borderRadius: 'var(--radius-full)', fontSize: '0.85rem', fontWeight: 600, marginBottom: 8 }}>
+      <div className="intro-badge">
         ✨ Singapore MOE Curriculum · Grade 1
       </div>
 
       {/* Title */}
-      <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(2rem, 5vw, 3.5rem)', fontWeight: 700, marginBottom: 0, lineHeight: 1.2 }}>
+      <h1 className="intro-title">
         Reading &amp; Writing{' '}
         <span style={{ color: 'var(--gold)' }}>Numbers</span>
       </h1>
@@ -25,25 +24,36 @@ export default function IntroScreen({
       <div className="mascot-container">
         <div className="mascot">🐻</div>
         <div className="speech-bubble">
-          Let's learn numbers together! 🎉
+          Ready for a number adventure? 🎉
         </div>
       </div>
 
       {/* Description */}
-      <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem', maxWidth: 500, lineHeight: 1.6 }}>
-        Learn to read, write, and spell numbers 0–100 with fun simulations and interactive activities!
+      <p className="intro-desc">
+        Join Wei Ming on a journey to read, write, and spell numbers 0–100 through stories, simulations, and fun games!
       </p>
 
-      {/* CTA Buttons */}
-      <div style={{ display: 'flex', gap: 16, marginTop: 16, flexWrap: 'wrap', justifyContent: 'center' }}>
-        <button className="btn btn-secondary btn-lg" onClick={onStartLearning} id="start-learning-btn">
-          📖 Start Learning
-        </button>
-        <button className="btn btn-primary btn-lg" onClick={onStartPractice} id="start-practice-btn"
-          style={!learningComplete ? { opacity: 0.6 } : {}}>
-          🎮 Practice
-        </button>
+      {/* Journey map */}
+      <div className="intro-journey-map">
+        <h3 className="intro-journey-title">Your Learning Journey</h3>
+        <div className="intro-journey-steps">
+          {JOURNEY_PHASES.map((p, i) => (
+            <div key={i} className="intro-journey-step">
+              <div className="intro-journey-icon">{p.icon}</div>
+              <div className="intro-journey-info">
+                <div className="intro-journey-label">{p.label}</div>
+                <div className="intro-journey-desc">{p.desc}</div>
+              </div>
+              {i < JOURNEY_PHASES.length - 1 && <div className="intro-journey-arrow">→</div>}
+            </div>
+          ))}
+        </div>
       </div>
+
+      {/* CTA */}
+      <button className="btn btn-primary btn-lg intro-start-btn" onClick={onStart} id="start-journey-btn">
+        🚀 Begin Your Journey!
+      </button>
 
       {/* Feature cards */}
       <div className="feature-cards">
@@ -57,21 +67,9 @@ export default function IntroScreen({
         </div>
         <div className="feature-card">
           <div className="feature-card-icon">🏆</div>
-          <div className="feature-card-label">100 Questions</div>
+          <div className="feature-card-label">3 Game Worlds</div>
         </div>
       </div>
-
-      {/* Completion indicators */}
-      {learningComplete && (
-        <div style={{ marginTop: 16, color: 'var(--green-light)', fontSize: '0.9rem', fontWeight: 600 }}>
-          ✅ Learning Complete
-        </div>
-      )}
-      {practiceComplete && (
-        <div style={{ color: 'var(--green-light)', fontSize: '0.9rem', fontWeight: 600 }}>
-          ✅ Practice Complete
-        </div>
-      )}
     </div>
   );
 }

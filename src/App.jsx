@@ -1,29 +1,21 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import IntroScreen from './components/IntroScreen';
-import LearningPhase from './components/LearningPhase';
-import PracticePhase from './components/PracticePhase';
-import ChallengePhase from './components/ChallengePhase';
-import ResultsScreen from './components/ResultsScreen';
+import WonderPhase from './components/WonderPhase';
+import StoryPhase from './components/StoryPhase';
+import SimulatePhase from './components/SimulatePhase';
+import PlayPhase from './components/PlayPhase';
+import ReflectPhase from './components/ReflectPhase';
 import FloatingNumbers from './components/FloatingNumbers';
 
-const STORAGE_KEY = 'intellia_rw_numbers_v1';
-
-const BADGES = [
-  { id: 'number_newbie', label: 'Number Newbie', icon: '🏅', condition: (s) => s.learningComplete },
-  { id: 'practice_pro', label: 'Practice Pro', icon: '🥈', condition: (s) => s.practiceComplete },
-  { id: 'number_master', label: 'Number Master', icon: '🥇', condition: (s) => s.challengeScore >= 80 },
-  { id: 'perfect_speller', label: 'Perfect Speller', icon: '💎', condition: (s) => s.wordCorrect >= 20 },
-  { id: 'streak_star', label: 'Streak Star', icon: '🔥', condition: (s) => s.maxStreak >= 10 },
-  { id: 'century_champ', label: 'Century Champ', icon: '👑', condition: (s) => s.challengeScore === 100 },
+const PHASES = [
+  { id: 'wonder', label: 'Wonder', icon: '🔍', num: '01' },
+  { id: 'story', label: 'Story', icon: '📖', num: '02' },
+  { id: 'simulate', label: 'Simulate', icon: '🧪', num: '03' },
+  { id: 'play', label: 'Play', icon: '🎮', num: '04' },
+  { id: 'reflect', label: 'Reflect', icon: '📓', num: '05' },
 ];
 
-function loadProgress() {
-  try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (data && (Date.now() - data.timestamp) < 24 * 60 * 60 * 1000) return data;
-  } catch (e) { /* fresh start */ }
-  return null;
-}
+const STORAGE_KEY = 'intellia_rw_numbers_v2';
 
 function saveProgress(state) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, timestamp: Date.now() }));
@@ -32,120 +24,108 @@ function saveProgress(state) {
 export default function App() {
   const [phase, setPhase] = useState('intro');
   const [audioEnabled, setAudioEnabled] = useState(true);
-  const [learningComplete, setLearningComplete] = useState(false);
-  const [practiceComplete, setPracticeComplete] = useState(false);
-  const [badges, setBadges] = useState([]);
-  const [challengeScore, setChallengeScore] = useState(0);
-  const [challengeXP, setChallengeXP] = useState(0);
-  const [maxStreak, setMaxStreak] = useState(0);
-  const [wordCorrect, setWordCorrect] = useState(0);
-  const [totalAnswered, setTotalAnswered] = useState(0);
-  const [practiceScore, setPracticeScore] = useState(0);
-
-  // Check and unlock badges
-  const checkBadges = useCallback((state) => {
-    const newBadges = BADGES.filter(b => b.condition(state)).map(b => b.id);
-    setBadges(prev => {
-      const merged = [...new Set([...prev, ...newBadges])];
-      return merged;
-    });
-  }, []);
+  const [playStats, setPlayStats] = useState(null);
 
   const goHome = useCallback(() => setPhase('intro'), []);
 
-  const handleLearningComplete = useCallback(() => {
-    setLearningComplete(true);
-    checkBadges({ learningComplete: true, practiceComplete, challengeScore, maxStreak, wordCorrect });
-    setPhase('practice');
-  }, [practiceComplete, challengeScore, maxStreak, wordCorrect, checkBadges]);
+  const handleWonderComplete = useCallback(() => setPhase('story'), []);
+  const handleStoryComplete = useCallback(() => setPhase('simulate'), []);
+  const handleSimulateComplete = useCallback(() => setPhase('play'), []);
 
-  const handlePracticeComplete = useCallback((score) => {
-    setPracticeComplete(true);
-    setPracticeScore(score);
-    checkBadges({ learningComplete: true, practiceComplete: true, challengeScore, maxStreak, wordCorrect });
-    setPhase('challenge');
-  }, [challengeScore, maxStreak, wordCorrect, checkBadges]);
-
-  const handleChallengeComplete = useCallback((stats) => {
-    setChallengeScore(stats.score);
-    setChallengeXP(stats.xp);
-    setMaxStreak(stats.maxStreak);
-    setWordCorrect(stats.wordCorrect || 0);
-    setTotalAnswered(stats.totalAnswered);
-    const state = {
-      learningComplete: true, practiceComplete: true,
-      challengeScore: stats.score, maxStreak: stats.maxStreak, wordCorrect: stats.wordCorrect || 0,
-    };
-    checkBadges(state);
-    saveProgress({ phase: 'results', badges, ...state, challengeXP: stats.xp });
-    setPhase('results');
-  }, [badges, checkBadges]);
+  const handlePlayComplete = useCallback((stats) => {
+    setPlayStats(stats);
+    saveProgress({ phase: 'reflect', stats });
+    setPhase('reflect');
+  }, []);
 
   const handleRestart = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
     setPhase('intro');
-    setLearningComplete(false);
-    setPracticeComplete(false);
-    setBadges([]);
-    setChallengeScore(0);
-    setChallengeXP(0);
-    setMaxStreak(0);
+    setPlayStats(null);
   }, []);
+
+  const currentPhaseIndex = PHASES.findIndex(p => p.id === phase);
 
   return (
     <>
       <FloatingNumbers />
       <div className="app-container">
+        {/* Audio toggle — always visible */}
+        <button
+          onClick={() => setAudioEnabled(a => !a)}
+          className="audio-toggle-btn"
+          aria-label="Toggle audio"
+        >
+          {audioEnabled ? '🔊' : '🔇'}
+        </button>
+
+        {/* Journey progress bar — visible during phases */}
+        {phase !== 'intro' && (
+          <div className="journey-bar">
+            {PHASES.map((p, i) => (
+              <div key={p.id} className={`journey-step ${p.id === phase ? 'active' : i < currentPhaseIndex ? 'completed' : ''}`}>
+                <div className="journey-step-dot">
+                  {i < currentPhaseIndex ? '✓' : p.num}
+                </div>
+                <span className="journey-step-label">{p.icon} {p.label}</span>
+                {i < PHASES.length - 1 && (
+                  <div className={`journey-connector ${i < currentPhaseIndex ? 'filled' : ''}`} />
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Home button — visible during phases */}
         {phase !== 'intro' && (
           <button className="home-btn" onClick={goHome} aria-label="Go home">
             🏠 Home
           </button>
         )}
 
+        {/* Phases */}
         {phase === 'intro' && (
           <IntroScreen
-            onStartLearning={() => setPhase('learn')}
-            onStartPractice={() => setPhase(learningComplete ? 'practice' : 'learn')}
-            onStartChallenge={() => setPhase(practiceComplete ? 'challenge' : learningComplete ? 'practice' : 'learn')}
-            learningComplete={learningComplete}
-            practiceComplete={practiceComplete}
+            onStart={() => setPhase('wonder')}
             audioEnabled={audioEnabled}
             onToggleAudio={() => setAudioEnabled(a => !a)}
           />
         )}
 
-        {phase === 'learn' && (
-          <LearningPhase
-            onComplete={handleLearningComplete}
+        {phase === 'wonder' && (
+          <WonderPhase
+            onComplete={handleWonderComplete}
             audioEnabled={audioEnabled}
           />
         )}
 
-        {phase === 'practice' && (
-          <PracticePhase
-            onComplete={handlePracticeComplete}
+        {phase === 'story' && (
+          <StoryPhase
+            onComplete={handleStoryComplete}
             audioEnabled={audioEnabled}
           />
         )}
 
-        {phase === 'challenge' && (
-          <ChallengePhase
-            onComplete={handleChallengeComplete}
+        {phase === 'simulate' && (
+          <SimulatePhase
+            onComplete={handleSimulateComplete}
             audioEnabled={audioEnabled}
           />
         )}
 
-        {phase === 'results' && (
-          <ResultsScreen
-            score={challengeScore}
-            totalAnswered={totalAnswered}
-            xp={challengeXP}
-            maxStreak={maxStreak}
-            badges={BADGES}
-            earnedBadges={badges}
-            practiceScore={practiceScore}
+        {phase === 'play' && (
+          <PlayPhase
+            onComplete={handlePlayComplete}
+            audioEnabled={audioEnabled}
+          />
+        )}
+
+        {phase === 'reflect' && (
+          <ReflectPhase
+            stats={playStats}
             onRestart={handleRestart}
             onGoHome={goHome}
+            audioEnabled={audioEnabled}
           />
         )}
       </div>
