@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { speak } from '../utils/audio';
-
+import { narrate } from '../utils/audio';
+import { getStoryNarration } from '../utils/narration';
 const STORY_SLIDES = [
   {
     image: '/images/story_library.png',
@@ -49,8 +49,12 @@ export default function StoryPhase({ onComplete, audioEnabled }) {
   }, [slide]);
 
   useEffect(() => {
-    if (textVis && audioEnabled) speak(s.text, true);
-  }, [textVis, s.text, audioEnabled]);
+    let n = null;
+    if (textVis && audioEnabled) {
+      n = narrate(getStoryNarration(slide), true);
+    }
+    return () => { if (n) n.cancel(); };
+  }, [textVis, slide, audioEnabled]);
 
   const goNext = useCallback(() => {
     if (anim) return;

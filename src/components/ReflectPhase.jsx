@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { numberToWord } from '../utils/numberWords';
-import { speak, sounds } from '../utils/audio';
+import { narrate, speak, sounds } from '../utils/audio';
+import { reflectCorrectNarration } from '../utils/narration';
 
 const REFLECT_QUESTIONS = [
   { q: "What does the number 35 mean?", options: [
@@ -60,7 +61,7 @@ export default function ReflectPhase({ stats, onRestart, onGoHome, audioEnabled 
     if (option.correct) {
       setTeachCorrect(c => c + 1);
       sounds.correct();
-      if (audioEnabled) speak('Great explanation!', true);
+      if (audioEnabled) narrate(reflectCorrectNarration(), true);
     } else {
       sounds.wrong();
     }

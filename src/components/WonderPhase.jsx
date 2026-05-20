@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { speak } from '../utils/audio';
-
+import { narrate } from '../utils/audio';
+import { wonderNarration, wonderDiscoverNarration } from '../utils/narration';
 const WONDER_QUESTIONS = [
   {
     question: "If you had 47 stars, could you write that number in words?",
@@ -61,13 +61,15 @@ export default function WonderPhase({ onComplete, audioEnabled }) {
   }, []);
 
   useEffect(() => {
+    let n = null;
     if (stage === 1 && audioEnabled) {
-      speak(wonder.question, true);
+      n = narrate(wonderNarration(wonder.question, wonder.subtext), true);
     }
-  }, [stage, wonder.question, audioEnabled]);
+    return () => { if (n) n.cancel(); };
+  }, [stage, wonder, audioEnabled]);
 
   const handleDiscover = useCallback(() => {
-    if (audioEnabled) speak("Let's find out together!", true);
+    if (audioEnabled) narrate(wonderDiscoverNarration(), true);
     setTimeout(() => onComplete(), 600);
   }, [onComplete, audioEnabled]);
 

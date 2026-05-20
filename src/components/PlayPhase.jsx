@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { generateQuestionBank } from '../utils/questionBank';
-import { speak, sounds } from '../utils/audio';
+import { narrate, speak, sounds } from '../utils/audio';
+import { playWorldIntro } from '../utils/narration';
 import QuestionRenderer from './QuestionRenderer';
 
 const WORLDS = [
@@ -57,7 +58,7 @@ export default function PlayPhase({ onComplete, audioEnabled }) {
     setWorldComplete(false);
     setFeedback(null);
     setAnswered(false);
-    if (audioEnabled) speak(`Welcome to ${WORLDS[worldId].name}!`, true);
+    if (audioEnabled) narrate(playWorldIntro(WORLDS[worldId].name), true);
   }, [audioEnabled]);
 
   const finishWorld = useCallback(() => {

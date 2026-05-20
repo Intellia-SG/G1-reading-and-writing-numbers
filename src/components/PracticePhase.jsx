@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { generatePracticeSet } from '../utils/questionBank';
-import { speak, sounds } from '../utils/audio';
+import { narrate, speak, sounds } from '../utils/audio';
+import { practiceCorrectNarration } from '../utils/narration';
 import QuestionRenderer from './QuestionRenderer';
 
 export default function PracticePhase({ onComplete, audioEnabled }) {
@@ -21,7 +22,7 @@ export default function PracticePhase({ onComplete, audioEnabled }) {
     if (isCorrect) {
       setScore(s => s + 1);
       sounds.correct();
-      speak('Correct! Well done!', audioEnabled);
+      if (audioEnabled) narrate(practiceCorrectNarration(), true);
       setFeedback({ type: 'correct', message: 'Amazing! 🎉', sub: q.explanation });
     } else {
       sounds.wrong();

@@ -1,3 +1,7 @@
+import { useEffect } from 'react';
+import { narrate, stopNarration } from '../utils/audio';
+import { introNarration } from '../utils/narration';
+
 const JOURNEY_PHASES = [
   { icon: '🔍', label: 'Wonder', desc: 'Spark your curiosity' },
   { icon: '📖', label: 'Story', desc: 'Hear the tale' },
@@ -7,6 +11,18 @@ const JOURNEY_PHASES = [
 ];
 
 export default function IntroScreen({ onStart, audioEnabled, onToggleAudio }) {
+  useEffect(() => {
+    let narration = null;
+    if (audioEnabled) {
+      narration = narrate(introNarration(), true);
+    } else {
+      stopNarration();
+    }
+    return () => {
+      if (narration) narration.cancel();
+    };
+  }, [audioEnabled]);
+
   return (
     <div className="intro-screen">
       {/* Curriculum badge */}
