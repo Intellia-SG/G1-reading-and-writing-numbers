@@ -62,11 +62,11 @@ export default function WonderPhase({ onComplete, audioEnabled }) {
 
   useEffect(() => {
     let n = null;
-    if (stage === 1 && audioEnabled) {
+    if (audioEnabled) {
       n = narrate(wonderNarration(wonder.question, wonder.subtext), true);
     }
     return () => { if (n) n.cancel(); };
-  }, [stage, wonder, audioEnabled]);
+  }, [wonder, audioEnabled]);
 
   const handleDiscover = useCallback(() => {
     if (audioEnabled) narrate(wonderDiscoverNarration(), true);

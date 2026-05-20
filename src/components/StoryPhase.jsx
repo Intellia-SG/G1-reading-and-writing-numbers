@@ -50,11 +50,11 @@ export default function StoryPhase({ onComplete, audioEnabled }) {
 
   useEffect(() => {
     let n = null;
-    if (textVis && audioEnabled) {
+    if (audioEnabled) {
       n = narrate(getStoryNarration(slide), true);
     }
     return () => { if (n) n.cancel(); };
-  }, [textVis, slide, audioEnabled]);
+  }, [slide, audioEnabled]);
 
   const goNext = useCallback(() => {
     if (anim) return;

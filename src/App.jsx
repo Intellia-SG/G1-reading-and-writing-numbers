@@ -22,6 +22,7 @@ function saveProgress(state) {
 }
 
 export default function App() {
+  const [hasStarted, setHasStarted] = useState(false);
   const [phase, setPhase] = useState('intro');
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [playStats, setPlayStats] = useState(null);
@@ -49,6 +50,19 @@ export default function App() {
   return (
     <>
       <FloatingNumbers />
+      {!hasStarted && (
+        <div 
+          onClick={() => setHasStarted(true)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 9999, 
+            display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center',
+            background: 'var(--bg-blue)', color: 'white', cursor: 'pointer'
+          }}
+        >
+          <div style={{ fontSize: '4rem', marginBottom: '20px' }}>🚀</div>
+          <h1 style={{ fontSize: '2.5rem', fontFamily: 'var(--font-heading)' }}>Tap to Start!</h1>
+        </div>
+      )}
       <div className="app-container">
         {/* Audio toggle — always visible */}
         <button
