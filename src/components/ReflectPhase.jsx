@@ -264,7 +264,7 @@ export default function ReflectPhase({ stats, onRestart, onGoHome, audioEnabled 
 
         {/* Actions */}
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center', marginTop: 24 }}>
-          <button className="btn btn-primary btn-lg" onClick={onRestart}>🔄 Play Again</button>
+          <button className="btn btn-primary btn-lg" onClick={onRestart}>🔄 Practice Again</button>
           <button className="btn btn-secondary" onClick={onGoHome}>🏠 Home</button>
         </div>
       </div>

@@ -218,8 +218,14 @@ export default function SimulatePhase({ onComplete, audioEnabled }) {
       </div>
       <div className="progress-dots">
         {STATIONS.map((s, i) => (
-          <div key={i} className="simulate-dot-wrapper">
-            <div className={`progress-dot ${i === station ? 'active' : i < station ? 'completed' : ''}`} />
+          <div 
+            key={i} 
+            className="simulate-dot-wrapper"
+            onClick={() => setStation(i)}
+            style={{ cursor: 'pointer' }}
+            title={`Go to Station ${i + 1}: ${s.title}`}
+          >
+            <div className={`progress-dot ${i === station ? 'active' : 'completed'}`} />
             <span className="simulate-dot-label">{s.icon}</span>
           </div>
         ))}
