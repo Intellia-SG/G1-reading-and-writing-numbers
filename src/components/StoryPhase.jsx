@@ -87,14 +87,22 @@ export default function StoryPhase({ onComplete, audioEnabled }) {
           </div>
           <div className="story-mascot">
             <div className="mascot" style={{ width: 50, height: 50, fontSize: '1.4rem' }}>🐻</div>
-            <div className="speech-bubble" style={{ fontSize: '0.8rem', padding: '8px 14px', maxWidth: 180 }}>{s.mascotText}</div>
+            <div className="speech-bubble" style={{ fontSize: '0.95rem', padding: '10px 16px', maxWidth: 220 }}>{s.mascotText}</div>
           </div>
         </div>
       </div>
       <div className="story-nav">
         <button className="btn btn-outline btn-sm" onClick={goPrev} disabled={slide === 0} style={{ opacity: slide === 0 ? 0.3 : 1 }}>← Back</button>
         <div className="story-dots">
-          {STORY_SLIDES.map((_, i) => (<div key={i} className={`story-dot ${i === slide ? 'active' : i < slide ? 'completed' : ''}`} />))}
+          {STORY_SLIDES.map((_, i) => (
+            <div 
+              key={i} 
+              className={`story-dot ${i === slide ? 'active' : 'completed'}`} 
+              onClick={() => setSlide(i)}
+              style={{ cursor: 'pointer' }}
+              title={`Slide ${i + 1}`}
+            />
+          ))}
         </div>
         <button className={`btn ${isLast ? 'btn-green' : 'btn-primary'} btn-sm`} onClick={goNext}>
           {isLast ? "🚀 Let's Explore!" : 'Next →'}

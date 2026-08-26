@@ -1,33 +1,25 @@
 import { useEffect } from 'react';
-import { narrate, stopNarration } from '../utils/audio';
-import { introNarration } from '../utils/narration';
+import { stopNarration } from '../utils/audio';
 
 const JOURNEY_PHASES = [
-  { icon: '🔍', label: 'Wonder', desc: 'Spark your curiosity' },
-  { icon: '📖', label: 'Story', desc: 'Hear the tale' },
-  { icon: '🧪', label: 'Simulate', desc: 'Explore & discover' },
-  { icon: '🎮', label: 'Play', desc: 'Test your skills' },
-  { icon: '📓', label: 'Reflect', desc: 'What did you learn?' },
+  { id: 'wonder', icon: '🔍', label: 'Wonder', desc: 'Spark your curiosity' },
+  { id: 'story', icon: '📖', label: 'Story', desc: 'Hear the tale' },
+  { id: 'simulate', icon: '🧪', label: 'Simulate', desc: 'Explore & discover' },
+  { id: 'play', icon: '🎯', label: 'Practice', desc: 'Test your skills' },
+  { id: 'reflect', icon: '📓', label: 'Reflect', desc: 'What did you learn?' },
 ];
 
-export default function IntroScreen({ onStart, audioEnabled, onToggleAudio }) {
+export default function IntroScreen({ onStart, onSelectPhase }) {
+  // Ensure audio narration is stopped on Intro phase
   useEffect(() => {
-    let narration = null;
-    if (audioEnabled) {
-      narration = narrate(introNarration(), true);
-    } else {
-      stopNarration();
-    }
-    return () => {
-      if (narration) narration.cancel();
-    };
-  }, [audioEnabled]);
+    stopNarration();
+  }, []);
 
   return (
     <div className="intro-screen">
       {/* Curriculum badge */}
       <div className="intro-badge">
-        ✨ Singapore MOE Curriculum · Grade 1
+        ✨ MOE Curriculum · Grade 1
       </div>
 
       {/* Title */}
@@ -54,7 +46,13 @@ export default function IntroScreen({ onStart, audioEnabled, onToggleAudio }) {
         <h3 className="intro-journey-title">Your Learning Journey</h3>
         <div className="intro-journey-steps">
           {JOURNEY_PHASES.map((p, i) => (
-            <div key={i} className="intro-journey-step">
+            <div 
+              key={i} 
+              className="intro-journey-step"
+              onClick={() => onSelectPhase ? onSelectPhase(p.id) : onStart()}
+              style={{ cursor: 'pointer' }}
+              title={`Jump to ${p.label}`}
+            >
               <div className="intro-journey-icon">{p.icon}</div>
               <div className="intro-journey-info">
                 <div className="intro-journey-label">{p.label}</div>

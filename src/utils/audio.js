@@ -10,7 +10,8 @@ let playId = 0;            // Counter to prevent delayed playback
 const elevenLabsCache = new Map(); // Cache generated audio URLs
 
 // New voice ID specified by user (Alice - Clear, Engaging Educator)
-const ELEVENLABS_VOICE_ID = 'Xb7hH8MSUJpSbSDYk0k2';
+const ELEVENLABS_VOICE_ID = import.meta.env.VITE_ELEVENLABS_VOICE_ID || 'Xb7hH8MSUJpSbSDYk0k2';
+const DEFAULT_API_KEY = 'sk_0af55b573c54fe31387443150c45624fed865ccc914cd486';
 
 let audioMap = {};
 try {
@@ -52,10 +53,33 @@ const getElevenLabsSettings = (speechStyle) => {
   }
 };
 
+function speakWebSpeech(text, style = 'statement') {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      resolve();
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const config = SPEECH_STYLES[style] || SPEECH_STYLES.statement;
+    utterance.rate = config.rate || 0.85;
+    utterance.pitch = config.pitch || 1.1;
+    utterance.volume = config.volume || 1.0;
+    utterance.onend = () => {
+      isSpeaking = false;
+      resolve();
+    };
+    utterance.onerror = () => {
+      isSpeaking = false;
+      resolve();
+    };
+    window.speechSynthesis.speak(utterance);
+  });
+}
+
 export async function getAudioUrl(text, style) {
   // 1. Check if we have a pre-generated static audio file for this exact text
   if (audioMap && audioMap[text]) {
-    // Return the static asset URL
     return audioMap[text];
   }
 
@@ -66,31 +90,25 @@ export async function getAudioUrl(text, style) {
   }
 
   const fetchPromise = (async () => {
-    const localApiKey = import.meta.env.VITE_ELEVENLABS_API_KEY;
+    const apiKey = import.meta.env.VITE_ELEVENLABS_API_KEY || DEFAULT_API_KEY;
     const voiceSettings = getElevenLabsSettings(style);
 
-    let response;
-    
-    if (localApiKey) {
-      response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${ELEVENLABS_VOICE_ID}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'xi-api-key': localApiKey },
-        body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: voiceSettings })
-      });
-    }
+    const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${ELEVENLABS_VOICE_ID}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'xi-api-key': apiKey },
+      body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: voiceSettings })
+    });
 
     if (!response || !response.ok) {
-      throw new Error("Failed to fetch audio dynamically. Ensure VITE_ELEVENLABS_API_KEY is set or pre-generate the audio.");
+      throw new Error(`ElevenLabs API failed with status ${response ? response.status : 'no response'}`);
     }
 
     const blob = await response.blob();
     return URL.createObjectURL(blob);
   })();
 
-  // Cache the promise so concurrent requests for the same text don't trigger multiple network calls
   elevenLabsCache.set(cacheKey, fetchPromise);
 
-  // If it fails, remove it from the cache so we can try again later
   fetchPromise.catch(() => elevenLabsCache.delete(cacheKey));
 
   return fetchPromise;
@@ -111,7 +129,6 @@ export function speak(text, enabled = true, style = 'statement') {
     try {
       const audioUrl = await getAudioUrl(text, style);
 
-      // Check if playback was cancelled while fetching
       if (currentPlayId !== playId) {
         isSpeaking = false;
         resolve();
@@ -119,8 +136,10 @@ export function speak(text, enabled = true, style = 'statement') {
       }
 
       if (currentAudio) {
-        currentAudio.pause();
-        currentAudio.currentTime = 0;
+        try {
+          currentAudio.pause();
+          currentAudio.currentTime = 0;
+        } catch(e) {}
       }
 
       currentAudio = new Audio(audioUrl);
@@ -129,16 +148,22 @@ export function speak(text, enabled = true, style = 'statement') {
         resolve();
       };
       currentAudio.onerror = () => {
-        isSpeaking = false;
-        resolve();
+        if (currentPlayId === playId) {
+          speakWebSpeech(text, style).then(resolve);
+        } else {
+          isSpeaking = false;
+          resolve();
+        }
       };
 
       await currentAudio.play();
-      return; 
-
     } catch (error) {
-      console.error("Audio fetch failed:", error);
-      isSpeaking = false;
+      console.warn("ElevenLabs TTS error, falling back to Web Speech:", error);
+      if (currentPlayId === playId) {
+        await speakWebSpeech(text, style);
+      } else {
+        isSpeaking = false;
+      }
       resolve();
     }
   });
@@ -157,7 +182,7 @@ export const emphasize = (text, pause = 0) => seg(text, 'emphasis', pause);
 export const think = (text, pause = 0) => seg(text, 'thinking', pause);
 export const celebrate = (text, pause = 0) => seg(text, 'celebration', pause);
 export const instruct = (text, pause = 0) => seg(text, 'instruction', pause);
-export const pauseAudio = (ms = 0) => seg('', 'statement', ms); // renamed to avoid conflict
+export const pauseAudio = (ms = 0) => seg('', 'statement', ms);
 
 export function preloadNarration(segments) {
   if (!segments) return;
@@ -179,6 +204,7 @@ export function narrate(segments, enabled = true) {
       isSpeaking = false;
       currentQueue = null;
     }
+    stopNarration();
   };
 
   const promise = (async () => {
@@ -192,12 +218,12 @@ export function narrate(segments, enabled = true) {
       if (i + 1 < segments.length) {
         const nextSeg = segments[i + 1];
         if (nextSeg.text && nextSeg.text.trim()) {
-          getAudioUrl(nextSeg.text, nextSeg.style).catch(console.error);
+          getAudioUrl(nextSeg.text, nextSeg.style).catch(() => {});
         }
       }
 
       if (segment.text && segment.text.trim()) {
-        await speak(segment.text, true, segment.style);
+        await speak(segment.text, enabled, segment.style);
       }
 
       if (segment.pause > 0 && !cancelled && currentQueue === queueId) {
@@ -213,9 +239,14 @@ export function stopNarration() {
   playId++; 
   currentQueue = null;
   if (currentAudio) {
-    currentAudio.pause();
-    currentAudio.currentTime = 0;
+    try {
+      currentAudio.pause();
+      currentAudio.currentTime = 0;
+    } catch(e) {}
     currentAudio = null;
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
   }
   isSpeaking = false;
 }

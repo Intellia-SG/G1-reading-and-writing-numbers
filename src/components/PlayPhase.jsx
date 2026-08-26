@@ -1,6 +1,6 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { generateQuestionBank } from '../utils/questionBank';
-import { narrate, speak, sounds } from '../utils/audio';
+import { narrate, speak, sounds, ask, cheer } from '../utils/audio';
 import { playWorldIntro } from '../utils/narration';
 import QuestionRenderer from './QuestionRenderer';
 
@@ -48,6 +48,17 @@ export default function PlayPhase({ onComplete, audioEnabled }) {
   }, [currentWorld, allQuestions]);
 
   const q = worldQuestions[qIndex];
+
+  // Narrate practice question whenever a new question is active
+  useEffect(() => {
+    let n = null;
+    if (audioEnabled && q && q.questionText && currentWorld >= 0 && !worldComplete && !answered) {
+      n = narrate([ask(q.questionText)], true);
+    }
+    return () => {
+      if (n) n.cancel();
+    };
+  }, [q, currentWorld, audioEnabled, worldComplete, answered]);
 
   const startWorld = useCallback((worldId) => {
     setCurrentWorld(worldId);
@@ -133,7 +144,7 @@ export default function PlayPhase({ onComplete, audioEnabled }) {
     return (
       <div className="play-phase">
         <div className="play-header">
-          <h2 className="play-title">🎮 Play — Choose Your World!</h2>
+          <h2 className="play-title">🎯 Practice — Choose Your World!</h2>
           <p className="play-subtitle">Beat each world to unlock the next one. Earn stars and XP!</p>
           {totalXP > 0 && <div className="play-xp-badge">⭐ {totalXP} XP</div>}
         </div>
@@ -156,7 +167,7 @@ export default function PlayPhase({ onComplete, audioEnabled }) {
                     <span className="world-score">{completed.score}/{completed.total}</span>
                   </div>
                 )}
-                {unlocked && !completed && <div className="world-play-btn">▶ PLAY</div>}
+                {unlocked && !completed && <div className="world-play-btn">▶ PRACTICE</div>}
               </div>
             );
           })}
