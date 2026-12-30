@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512">
+  <rect width="256" height="256" fill="#FFF8E7"/>
+  <defs>
+    <linearGradient id="shellGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFD4BF"/>
+      <stop offset="55%" stop-color="#FF9E80"/>
+      <stop offset="100%" stop-color="#EE725B"/>
+    </linearGradient>
+    <linearGradient id="shellBase" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFBA9E"/>
+      <stop offset="100%" stop-color="#E86A54"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="128" cy="208" rx="64" ry="11" fill="#5A3921" opacity="0.1"/>
+  <!-- Bottom wings -->
+  <path d="M84 176 L68 188 L88 202 L128 194 L168 202 L188 188 L172 176 Z" fill="url(#shellBase)" stroke="#5A3921" stroke-width="7" stroke-linejoin="round"/>
+  <!-- Main scallop fan -->
+  <path d="M128 194 L50 132 C34 110 46 76 74 72 C82 54 102 48 114 54 C122 44 134 44 142 54 C154 48 174 54 182 72 C210 76 222 110 206 132 Z" fill="url(#shellGrad)" stroke="#5A3921" stroke-width="7" stroke-linejoin="round"/>
+  <!-- Ridges -->
+  <g stroke="#5A3921" stroke-width="5" stroke-linecap="round" opacity="0.72">
+    <path d="M128 190 L80 78"/>
+    <path d="M128 190 L108 58"/>
+    <path d="M128 190 L128 54"/>
+    <path d="M128 190 L148 58"/>
+    <path d="M128 190 L176 78"/>
+  </g>
+  <!-- Highlight stripes -->
+  <path d="M98 78 Q128 66 158 78" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" opacity="0.45"/>
+  <path d="M72 112 Q84 96 98 92" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.42"/>
+  <!-- Tiny sparkle -->
+  <path d="M196 58 L200 68 L210 72 L200 76 L196 86 L192 76 L182 72 L192 68 Z" fill="#FFD54F"/>
+</svg>

@@ -1,45 +1,70 @@
-import { useState, useCallback } from 'react';
-import { numberToWord } from '../utils/numberWords';
-import { speak } from '../utils/audio';
+import { useState, useCallback, useEffect } from 'react';
+import { numberToWord, shuffle } from '../utils/numberWords';
+import { speak, narrate, stopNarration, sounds } from '../utils/audio';
+import { getStationGuidance } from '../utils/narration';
 
 const STATIONS = [
   { id: 0, title: 'Numbers 0–10', subtitle: 'Ten-Frame Counting', icon: '🔢' },
   { id: 1, title: 'Numbers 11–20', subtitle: 'Teen Numbers', icon: '🔟' },
-  { id: 2, title: 'Numbers 21–100', subtitle: 'Base-10 Blocks', icon: '🧱' },
+  { id: 2, title: 'Numbers 0–100', subtitle: 'Base-10 Blocks', icon: '🧱' },
   { id: 3, title: 'Number Words', subtitle: 'Numeral ↔ Word Matching', icon: '📝' },
 ];
 
+function ItemBadge({ src, alt, fallback = '⭐' }) {
+  const [failed, setFailed] = useState(false);
+  if (failed || !src) return <span aria-hidden="true">{fallback}</span>;
+  return <img src={src} alt={alt} className="sim-star-img" onError={() => setFailed(true)} />;
+}
+
 function Station1({ audioEnabled, onNext }) {
   const [filled, setFilled] = useState(0);
+
+  const setCount = (next) => {
+    const clamped = Math.min(10, Math.max(0, next));
+    setFilled(clamped);
+    sounds.click();
+    speak(numberToWord(clamped), audioEnabled);
+  };
+
   const toggle = (i) => {
     const next = i < filled ? i : i + 1;
-    setFilled(Math.min(10, Math.max(0, next)));
-    speak(numberToWord(Math.min(10, Math.max(0, next))), audioEnabled);
+    setCount(next);
   };
+
   return (
-    <div style={{ textAlign: 'center' }}>
+    <div className="station-body">
       <div className="station-header"><h2>🔢 Counting 0 to 10</h2></div>
-      <p style={{ color: 'var(--text-secondary)', marginBottom: 16 }}>
-        Click the squares to add counters. Each filled square = <strong style={{ color: 'var(--gold)' }}>1</strong>!
+      <p className="station-desc">
+        Tap the squares to add counters. Each filled square = <strong style={{ color: 'var(--gold)' }}>1</strong>!
       </p>
-      <div className="simulate-tip">💡 Try making different numbers! There are no wrong answers here.</div>
+      <div className="simulate-tip">💡 Fill from left to right, top to bottom. Tap Reset anytime!</div>
+
       <div className="number-display">
         <span className="big-number">{filled}</span>
         <span className="number-word">{numberToWord(filled)}</span>
       </div>
-      <div className="ten-frame">
+
+      <div className="ten-frame interactive">
         {Array.from({ length: 10 }, (_, i) => (
-          <div key={i} className={`ten-frame-cell ${i < filled ? 'filled' : ''}`}
-            onClick={() => toggle(i)} role="button" tabIndex={0}
-            aria-label={`Cell ${i + 1}, ${i < filled ? 'filled' : 'empty'}`}>
-            {i < filled ? '⭐' : ''}
-          </div>
+          <button
+            key={i}
+            type="button"
+            className={`ten-frame-cell ${i < filled ? 'filled' : ''}`}
+            onClick={() => toggle(i)}
+            aria-label={`Square ${i + 1}, ${i < filled ? 'filled' : 'empty'}`}
+          >
+            {i < filled ? <ItemBadge src="/images/items/star.jpg" alt="star" /> : ''}
+          </button>
         ))}
       </div>
-      <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: '12px 0' }}>
-        Fill the frame from left to right, top to bottom
-      </p>
-      <button className="btn btn-primary" onClick={onNext} style={{ marginTop: 16 }}>
+
+      <div className="blocks-controls">
+        <button type="button" className="block-control-btn" onClick={() => setCount(filled - 1)} disabled={filled === 0} aria-label="Remove one">−</button>
+        <button type="button" className="btn btn-outline btn-sm" onClick={() => setCount(0)}>↺ Reset</button>
+        <button type="button" className="block-control-btn" onClick={() => setCount(filled + 1)} disabled={filled === 10} aria-label="Add one">+</button>
+      </div>
+
+      <button type="button" className="btn btn-primary station-next-btn" onClick={onNext}>
         Next Station →
       </button>
     </div>
@@ -49,41 +74,73 @@ function Station1({ audioEnabled, onNext }) {
 function Station2({ audioEnabled, onNext }) {
   const [ones, setOnes] = useState(1);
   const num = 10 + ones;
+  const isTwenty = ones === 10;
+
+  const updateOnes = (next) => {
+    const clamped = Math.min(10, Math.max(1, next));
+    setOnes(clamped);
+    sounds.click();
+    speak(numberToWord(10 + clamped), audioEnabled);
+  };
+
   return (
-    <div style={{ textAlign: 'center' }}>
+    <div className="station-body">
       <div className="station-header"><h2>🔟 Teen Numbers: 11 to 20</h2></div>
-      <p style={{ color: 'var(--text-secondary)', marginBottom: 16 }}>
-        <strong style={{ color: 'var(--gold)' }}>1 ten</strong> and <strong style={{ color: 'var(--gold)' }}>{ones} one{ones !== 1 ? 's' : ''}</strong> = {num}
+      <p className="station-desc">
+        {isTwenty ? (
+          <>
+            <strong style={{ color: 'var(--gold)' }}>1 ten</strong> + <strong style={{ color: 'var(--gold)' }}>10 ones</strong> regroup into <strong style={{ color: 'var(--green-light)' }}>2 tens = 20</strong>!
+          </>
+        ) : (
+          <>
+            <strong style={{ color: 'var(--gold)' }}>1 ten</strong> and <strong style={{ color: 'var(--gold)' }}>{ones} one{ones !== 1 ? 's' : ''}</strong> = {num}
+          </>
+        )}
       </p>
-      <div className="simulate-tip">💡 Slide the control to see how teen numbers are made!</div>
+      <div className="simulate-tip">
+        {isTwenty
+          ? '🎉 Awesome! 10 ones always bundle together to make 1 more ten!'
+          : '💡 Use − and + to see how teen numbers grow from 11 to 20!'}
+      </div>
+
       <div className="number-display">
         <span className="big-number">{num}</span>
         <span className="number-word">{numberToWord(num)}</span>
       </div>
-      <div style={{ display: 'flex', gap: 24, justifyContent: 'center', alignItems: 'flex-end', margin: '20px 0' }}>
-        <div>
-          <div className="column-label">1 Ten</div>
-          <div className="ten-frame" style={{ maxWidth: 200 }}>
+
+      <div className="teen-frames-row">
+        <div className="teen-frame-group">
+          <div className="column-label">1 Ten (10)</div>
+          <div className="ten-frame compact">
             {Array.from({ length: 10 }, (_, i) => (
-              <div key={i} className="ten-frame-cell filled" style={{ width: 32, height: 32 }}>⭐</div>
+              <div key={i} className="ten-frame-cell filled compact">
+                <ItemBadge src="/images/items/star.jpg" alt="" />
+              </div>
             ))}
           </div>
         </div>
-        <div>
-          <div className="column-label">{ones} One{ones !== 1 ? 's' : ''}</div>
-          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', maxWidth: 100 }}>
-            {Array.from({ length: ones }, (_, i) => (
-              <div key={i} className="ten-frame-cell filled" style={{ width: 32, height: 32 }}>⭐</div>
+        <div className="teen-plus" aria-hidden="true">+</div>
+        <div className="teen-frame-group">
+          <div className="column-label">{isTwenty ? '1 More Ten (10)' : `${ones} One${ones !== 1 ? 's' : ''}`}</div>
+          <div className={`ten-frame compact ${isTwenty ? 'regrouped' : ''}`}>
+            {Array.from({ length: 10 }, (_, i) => (
+              <div key={i} className={`ten-frame-cell compact ${i < ones ? 'filled' : ''}`}>
+                {i < ones ? <ItemBadge src="/images/items/star.jpg" alt="" /> : ''}
+              </div>
             ))}
           </div>
         </div>
       </div>
+
       <div className="blocks-controls">
-        <button className="block-control-btn" onClick={() => { const n = Math.max(1, ones - 1); setOnes(n); speak(numberToWord(10 + n), audioEnabled); }}>−</button>
-        <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', fontWeight: 700, minWidth: 40, textAlign: 'center' }}>{ones}</span>
-        <button className="block-control-btn" onClick={() => { const n = Math.min(10, ones + 1); setOnes(n); speak(numberToWord(10 + n), audioEnabled); }}>+</button>
+        <button type="button" className="block-control-btn" onClick={() => updateOnes(ones - 1)} disabled={ones === 1} aria-label="Decrease ones">−</button>
+        <span className="control-readout">{ones}</span>
+        <button type="button" className="block-control-btn" onClick={() => updateOnes(ones + 1)} disabled={ones === 10} aria-label="Increase ones">+</button>
       </div>
-      <button className="btn btn-primary" onClick={onNext} style={{ marginTop: 20 }}>Next Station →</button>
+
+      <button type="button" className="btn btn-primary station-next-btn" onClick={onNext}>
+        Next Station →
+      </button>
     </div>
   );
 }
@@ -92,14 +149,55 @@ function Station3({ audioEnabled, onNext }) {
   const [tens, setTens] = useState(2);
   const [ones, setOnes] = useState(1);
   const num = tens * 10 + ones;
-  const safeNum = Math.min(num, 100);
+  const isHundred = num === 100;
+
+  const changeTens = (delta) => {
+    const nextTens = Math.min(10, Math.max(0, tens + delta));
+    // Clamp ones to 0 when reaching 10 tens (100) so value never exceeds 100
+    const nextOnes = nextTens === 10 ? 0 : ones;
+    setTens(nextTens);
+    setOnes(nextOnes);
+    sounds.click();
+    speak(numberToWord(nextTens * 10 + nextOnes), audioEnabled);
+  };
+
+  const changeOnes = (delta) => {
+    if (tens === 10 && delta > 0) return;
+    let nextOnes = ones + delta;
+    let nextTens = tens;
+    if (nextOnes > 9) {
+      if (tens < 10) {
+        nextTens = tens + 1;
+        nextOnes = 0;
+      } else {
+        nextOnes = 0;
+      }
+    } else if (nextOnes < 0) {
+      if (tens > 0) {
+        nextTens = tens - 1;
+        nextOnes = 9;
+      } else {
+        nextOnes = 0;
+      }
+    }
+    setTens(nextTens);
+    setOnes(nextOnes);
+    sounds.click();
+    speak(numberToWord(nextTens * 10 + nextOnes), audioEnabled);
+  };
+
   return (
-    <div style={{ textAlign: 'center' }}>
-      <div className="station-header"><h2>🧱 Base-10 Blocks: 21 to 100</h2></div>
-      <p style={{ color: 'var(--text-secondary)', marginBottom: 8 }}>
+    <div className="station-body">
+      <div className="station-header"><h2>🧱 Base-10 Blocks: 0 to 100</h2></div>
+      <p className="station-desc">
         Build numbers with <strong style={{ color: '#ff9800' }}>tens sticks</strong> and <strong style={{ color: '#42a5f5' }}>unit cubes</strong>.
       </p>
-      <div className="simulate-tip">💡 Try building your age, or your favorite number!</div>
+      <div className="simulate-tip">
+        {isHundred
+          ? '💯 10 tens = 1 hundred = 100! The biggest number in Grade 1!'
+          : '💡 Try building 42, your age, or keep adding ones to watch them regroup into a ten!'}
+      </div>
+
       <div className="place-value-chart">
         <div className="pv-column">
           <span className="pv-label">Tens</span>
@@ -110,40 +208,54 @@ function Station3({ audioEnabled, onNext }) {
           <span className="pv-value" style={{ color: '#42a5f5' }}>{ones}</span>
         </div>
         <div className="pv-column">
-          <span className="pv-label">=</span>
-          <span className="pv-value" style={{ color: 'var(--gold)' }}>{safeNum}</span>
+          <span className="pv-label">Number</span>
+          <span className="pv-value" style={{ color: 'var(--gold)' }}>{num}</span>
         </div>
       </div>
+
       <div className="blocks-area">
         <div className="tens-column">
-          <div className="column-label">Tens</div>
-          <div style={{ display: 'flex', gap: 4 }}>
-            {Array.from({ length: tens }, (_, i) => <div key={i} className="ten-stick" />)}
+          <div className="column-label">Tens ({tens * 10})</div>
+          <div className="tens-sticks-wrap">
+            {tens === 0 ? (
+              <span className="blocks-empty">0 sticks</span>
+            ) : (
+              Array.from({ length: tens }, (_, i) => <div key={i} className="ten-stick" />)
+            )}
           </div>
         </div>
         <div className="ones-column">
-          <div className="column-label">Ones</div>
-          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', maxWidth: 120 }}>
-            {Array.from({ length: ones }, (_, i) => <div key={i} className="unit-cube" />)}
+          <div className="column-label">Ones ({ones})</div>
+          <div className="unit-cubes-wrap">
+            {ones === 0 ? (
+              <span className="blocks-empty">0 cubes</span>
+            ) : (
+              Array.from({ length: ones }, (_, i) => <div key={i} className="unit-cube" />)
+            )}
           </div>
         </div>
       </div>
-      <div className="blocks-controls" style={{ marginTop: 12 }}>
+
+      <div className="blocks-controls wrap">
         <div className="block-control-group">
-          <span style={{ fontSize: '0.8rem', color: '#ff9800', fontWeight: 700 }}>TENS</span>
-          <button className="block-control-btn" onClick={() => { setTens(t => Math.max(0, t - 1)); speak(numberToWord(Math.max(0, tens - 1) * 10 + ones), audioEnabled); }}>−</button>
-          <button className="block-control-btn" onClick={() => { setTens(t => Math.min(10, t + 1)); speak(numberToWord(Math.min(10, tens + 1) * 10 + ones), audioEnabled); }}>+</button>
+          <span className="control-tag tens">TENS</span>
+          <button type="button" className="block-control-btn" onClick={() => changeTens(-1)} disabled={tens === 0} aria-label="Remove one ten">−</button>
+          <button type="button" className="block-control-btn" onClick={() => changeTens(1)} disabled={tens === 10} aria-label="Add one ten">+</button>
         </div>
         <div className="block-control-group">
-          <span style={{ fontSize: '0.8rem', color: '#42a5f5', fontWeight: 700 }}>ONES</span>
-          <button className="block-control-btn" onClick={() => { setOnes(o => Math.max(0, o - 1)); speak(numberToWord(tens * 10 + Math.max(0, ones - 1)), audioEnabled); }}>−</button>
-          <button className="block-control-btn" onClick={() => { setOnes(o => Math.min(9, o + 1)); speak(numberToWord(tens * 10 + Math.min(9, ones + 1)), audioEnabled); }}>+</button>
+          <span className="control-tag ones">ONES</span>
+          <button type="button" className="block-control-btn" onClick={() => changeOnes(-1)} disabled={num === 0} aria-label="Remove one">−</button>
+          <button type="button" className="block-control-btn" onClick={() => changeOnes(1)} disabled={num === 100} aria-label="Add one">+</button>
         </div>
       </div>
-      <div style={{ marginTop: 12, color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
-        <strong style={{ color: 'var(--gold)' }}>{numberToWord(safeNum)}</strong>
+
+      <div className="pv-word-readout">
+        <strong>{numberToWord(num)}</strong>
       </div>
-      <button className="btn btn-primary" onClick={onNext} style={{ marginTop: 16 }}>Next Station →</button>
+
+      <button type="button" className="btn btn-primary station-next-btn" onClick={onNext}>
+        Next Station →
+      </button>
     </div>
   );
 }
@@ -155,20 +267,35 @@ function Station4({ audioEnabled, onComplete }) {
   const [cards] = useState(() => {
     const numerals = nums.map(n => ({ type: 'numeral', value: String(n), num: n }));
     const words = nums.map(n => ({ type: 'word', value: numberToWord(n), num: n }));
-    return [...numerals, ...words].sort(() => Math.random() - 0.5);
+    return shuffle([...numerals, ...words]);
   });
   const [wrongPair, setWrongPair] = useState(null);
 
   const handleClick = (card, idx) => {
     if (matched.includes(card.num)) return;
-    if (selected === null) { setSelected({ ...card, idx }); return; }
-    if (selected.idx === idx) { setSelected(null); return; }
-    if (selected.type === card.type) { setSelected({ ...card, idx }); return; }
+    if (selected === null) {
+      setSelected({ ...card, idx });
+      sounds.click();
+      speak(numberToWord(card.num), audioEnabled);
+      return;
+    }
+    if (selected.idx === idx) {
+      setSelected(null);
+      return;
+    }
+    if (selected.type === card.type) {
+      setSelected({ ...card, idx });
+      sounds.click();
+      speak(numberToWord(card.num), audioEnabled);
+      return;
+    }
     if (selected.num === card.num) {
       setMatched(m => [...m, card.num]);
-      speak(`${card.num}, ${numberToWord(card.num)}`, audioEnabled);
+      sounds.correct();
+      speak(numberToWord(card.num), audioEnabled);
       setSelected(null);
     } else {
+      sounds.wrong();
       setWrongPair([selected.idx, idx]);
       setTimeout(() => setWrongPair(null), 500);
       setSelected(null);
@@ -176,30 +303,36 @@ function Station4({ audioEnabled, onComplete }) {
   };
 
   return (
-    <div style={{ textAlign: 'center' }}>
+    <div className="station-body">
       <div className="station-header"><h2>📝 Match Numerals to Words</h2></div>
-      <p style={{ color: 'var(--text-secondary)', marginBottom: 16 }}>Click a numeral, then click its matching word!</p>
+      <p className="station-desc">Tap a numeral, then tap its matching word!</p>
       <div className="simulate-tip">💡 Say each number out loud to find its match!</div>
-      <div className="matching-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', maxWidth: 600 }}>
+
+      <div className="matching-grid">
         {cards.map((card, i) => (
-          <div key={i}
+          <button
+            key={i}
+            type="button"
             className={`match-card ${matched.includes(card.num) ? 'matched' : ''} ${selected?.idx === i ? 'selected' : ''} ${wrongPair?.includes(i) ? 'wrong' : ''}`}
-            onClick={() => handleClick(card, i)}>
+            onClick={() => handleClick(card, i)}
+            disabled={matched.includes(card.num)}
+          >
             {card.value}
-          </div>
+          </button>
         ))}
       </div>
-      <p style={{ marginTop: 12, color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+
+      <p className="station-meta">
         Matched: {matched.length} / {nums.length}
       </p>
-      {matched.length === nums.length && (
-        <button className="btn btn-green btn-lg" onClick={onComplete} style={{ marginTop: 16, animation: 'bounceIn 0.5s ease' }}>
-          🎉 Complete Simulation!
+
+      {matched.length === nums.length ? (
+        <button type="button" className="btn btn-green btn-lg station-next-btn" onClick={onComplete} style={{ animation: 'bounceIn 0.5s ease' }}>
+          🎉 Start Practice Worlds!
         </button>
-      )}
-      {matched.length < nums.length && (
-        <button className="skip-link" onClick={onComplete} style={{ marginTop: 12, display: 'block', margin: '12px auto 0' }}>
-          Skip →
+      ) : (
+        <button type="button" className="skip-link" onClick={onComplete} style={{ marginTop: 14 }}>
+          Skip to Practice →
         </button>
       )}
     </div>
@@ -208,7 +341,33 @@ function Station4({ audioEnabled, onComplete }) {
 
 export default function SimulatePhase({ onComplete, audioEnabled }) {
   const [station, setStation] = useState(0);
-  const nextStation = useCallback(() => { if (station < 3) setStation(s => s + 1); }, [station]);
+
+  const goToStation = useCallback((nextIdx) => {
+    stopNarration();
+    setStation(nextIdx);
+  }, []);
+
+  const nextStation = useCallback(() => {
+    if (station < STATIONS.length - 1) goToStation(station + 1);
+  }, [station, goToStation]);
+
+  // Play guidance narration for the active station and cancel on station change / unmount
+  useEffect(() => {
+    let n = null;
+    if (audioEnabled) {
+      n = narrate(getStationGuidance(station), true);
+    }
+    return () => {
+      if (n) n.cancel();
+    };
+  }, [station, audioEnabled]);
+
+  useEffect(() => () => stopNarration(), []);
+
+  const replayGuidance = useCallback(() => {
+    if (!audioEnabled) return;
+    narrate(getStationGuidance(station), true);
+  }, [audioEnabled, station]);
 
   return (
     <div className="simulate-phase">
@@ -216,21 +375,39 @@ export default function SimulatePhase({ onComplete, audioEnabled }) {
         <h3 className="simulate-label">🧪 Simulate</h3>
         <p className="simulate-sublabel">Explore and discover — no wrong answers!</p>
       </div>
-      <div className="progress-dots">
+
+      <div className="progress-dots" role="tablist" aria-label="Simulation stations">
         {STATIONS.map((s, i) => (
-          <div 
-            key={i} 
+          <button
+            key={s.id}
+            type="button"
             className="simulate-dot-wrapper"
-            onClick={() => setStation(i)}
-            style={{ cursor: 'pointer' }}
-            title={`Go to Station ${i + 1}: ${s.title}`}
+            onClick={() => goToStation(i)}
+            aria-label={`Go to Station ${i + 1}: ${s.title}`}
+            aria-selected={i === station}
+            role="tab"
           >
-            <div className={`progress-dot ${i === station ? 'active' : 'completed'}`} />
+            <div className={`progress-dot ${i === station ? 'active' : i < station ? 'completed' : ''}`} />
             <span className="simulate-dot-label">{s.icon}</span>
-          </div>
+          </button>
         ))}
       </div>
-      <div className="glass-card" style={{ maxWidth: 800, width: '100%', animation: 'slideUp 0.4s ease' }}>
+
+      <div className="glass-card simulate-card" style={{ animation: 'slideUp 0.35s ease' }}>
+        <div className="station-audio-row">
+          <span className="station-pill">Station {station + 1} of {STATIONS.length} · {STATIONS[station].title}</span>
+          <button
+            type="button"
+            className="mini-audio-btn"
+            onClick={replayGuidance}
+            disabled={!audioEnabled}
+            aria-label="Replay station guidance"
+            title={audioEnabled ? 'Hear guidance' : 'Audio is muted'}
+          >
+            🔊 Guide
+          </button>
+        </div>
+
         {station === 0 && <Station1 audioEnabled={audioEnabled} onNext={nextStation} />}
         {station === 1 && <Station2 audioEnabled={audioEnabled} onNext={nextStation} />}
         {station === 2 && <Station3 audioEnabled={audioEnabled} onNext={nextStation} />}

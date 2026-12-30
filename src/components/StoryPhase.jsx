@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
-import { narrate } from '../utils/audio';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { narrate, stopNarration } from '../utils/audio';
 import { getStoryNarration } from '../utils/narration';
+
 const STORY_SLIDES = [
   {
     image: '/images/story_library.png',
@@ -37,15 +38,21 @@ export default function StoryPhase({ onComplete, audioEnabled }) {
   const [anim, setAnim] = useState(false);
   const [textVis, setTextVis] = useState(false);
   const [hlVis, setHlVis] = useState(false);
+  const transitionTimerRef = useRef(null);
+
   const s = STORY_SLIDES[slide];
   const isLast = slide === STORY_SLIDES.length - 1;
   const pct = ((slide + 1) / STORY_SLIDES.length) * 100;
 
   useEffect(() => {
-    setTextVis(false); setHlVis(false);
-    const t1 = setTimeout(() => setTextVis(true), 400);
-    const t2 = setTimeout(() => setHlVis(true), 1800);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
+    setTextVis(false);
+    setHlVis(false);
+    const t1 = setTimeout(() => setTextVis(true), 250);
+    const t2 = setTimeout(() => setHlVis(true), 900);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
   }, [slide]);
 
   useEffect(() => {
@@ -53,54 +60,89 @@ export default function StoryPhase({ onComplete, audioEnabled }) {
     if (audioEnabled) {
       n = narrate(getStoryNarration(slide), true);
     }
-    return () => { if (n) n.cancel(); };
+    return () => {
+      if (n) n.cancel();
+    };
   }, [slide, audioEnabled]);
 
-  const goNext = useCallback(() => {
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+      stopNarration();
+    };
+  }, []);
+
+  const changeSlide = useCallback((target) => {
     if (anim) return;
+    stopNarration();
     setAnim(true);
-    setTimeout(() => { isLast ? onComplete() : setSlide(i => i + 1); setAnim(false); }, 400);
-  }, [anim, isLast, onComplete]);
+    if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+    transitionTimerRef.current = setTimeout(() => {
+      if (target === 'complete') {
+        onComplete();
+      } else {
+        setSlide(target);
+      }
+      setAnim(false);
+    }, 300);
+  }, [anim, onComplete]);
+
+  const goNext = useCallback(() => {
+    changeSlide(isLast ? 'complete' : slide + 1);
+  }, [changeSlide, isLast, slide]);
 
   const goPrev = useCallback(() => {
-    if (anim || slide === 0) return;
-    setAnim(true);
-    setTimeout(() => { setSlide(i => i - 1); setAnim(false); }, 400);
-  }, [anim, slide]);
+    if (slide === 0) return;
+    changeSlide(slide - 1);
+  }, [changeSlide, slide]);
 
   return (
     <div className="story-phase">
       <div className="story-progress">
-        <div className="story-progress-bar"><div className="story-progress-fill" style={{ width: `${pct}%` }} /></div>
+        <div className="story-progress-bar">
+          <div className="story-progress-fill" style={{ width: `${pct}%` }} />
+        </div>
         <span className="story-progress-label">{slide + 1} / {STORY_SLIDES.length}</span>
       </div>
+
       <div className={`story-card ${anim ? 'flipping' : ''}`}>
         <div className="story-image-section">
           <img src={s.image} alt={s.title} className="story-image" />
-          <div className="story-image-overlay" />
         </div>
         <div className="story-text-section">
           <h2 className="story-title">{s.title}</h2>
           <p className={`story-text ${textVis ? 'revealed' : ''}`}>{s.text}</p>
           <div className={`story-highlight ${hlVis ? 'visible' : ''}`}>
-            <span>✨</span><span className="story-highlight-text">{s.highlight}</span><span>✨</span>
+            <span aria-hidden="true">✨</span>
+            <span className="story-highlight-text">{s.highlight}</span>
+            <span aria-hidden="true">✨</span>
           </div>
           <div className="story-mascot">
-            <div className="mascot" style={{ width: 50, height: 50, fontSize: '1.4rem' }}>🐻</div>
-            <div className="speech-bubble" style={{ fontSize: '0.95rem', padding: '10px 16px', maxWidth: 220 }}>{s.mascotText}</div>
+            <div className="mascot story-mascot-icon">🐻</div>
+            <div className="speech-bubble story-speech-bubble">{s.mascotText}</div>
           </div>
         </div>
       </div>
+
       <div className="story-nav">
-        <button className="btn btn-outline btn-sm" onClick={goPrev} disabled={slide === 0} style={{ opacity: slide === 0 ? 0.3 : 1 }}>← Back</button>
-        <div className="story-dots">
+        <button
+          className="btn btn-outline btn-sm"
+          onClick={goPrev}
+          disabled={slide === 0}
+          style={{ opacity: slide === 0 ? 0.35 : 1 }}
+        >
+          ← Back
+        </button>
+        <div className="story-dots" role="tablist" aria-label="Story slides">
           {STORY_SLIDES.map((_, i) => (
-            <div 
-              key={i} 
-              className={`story-dot ${i === slide ? 'active' : 'completed'}`} 
-              onClick={() => setSlide(i)}
-              style={{ cursor: 'pointer' }}
-              title={`Slide ${i + 1}`}
+            <button
+              key={i}
+              type="button"
+              className={`story-dot ${i === slide ? 'active' : i < slide ? 'completed' : ''}`}
+              onClick={() => changeSlide(i)}
+              aria-label={`Go to slide ${i + 1}`}
+              aria-selected={i === slide}
+              role="tab"
             />
           ))}
         </div>

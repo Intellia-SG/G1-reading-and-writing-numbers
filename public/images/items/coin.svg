@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512">
+  <rect width="256" height="256" fill="#FFF8E7"/>
+  <defs>
+    <radialGradient id="coinFace" cx="38%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#FFF49A"/>
+      <stop offset="48%" stop-color="#FFD038"/>
+      <stop offset="100%" stop-color="#E59800"/>
+    </radialGradient>
+    <linearGradient id="coinRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE169"/>
+      <stop offset="100%" stop-color="#C97B00"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="128" cy="214" rx="60" ry="11" fill="#5A3921" opacity="0.1"/>
+  <!-- Coin edge thickness -->
+  <circle cx="133" cy="130" r="78" fill="#B86B00" stroke="#5A3921" stroke-width="7"/>
+  <!-- Outer rim -->
+  <circle cx="125" cy="126" r="78" fill="url(#coinRim)" stroke="#5A3921" stroke-width="7"/>
+  <!-- Inner face -->
+  <circle cx="125" cy="126" r="59" fill="url(#coinFace)" stroke="#B86B00" stroke-width="4.5"/>
+  <!-- Embossed star -->
+  <path d="M125 84 L137 109 L164 113 L144 132 L149 159 L125 146 L101 159 L106 132 L86 113 L113 109 Z" fill="#FFF2A6" stroke="#B86B00" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Gloss shine -->
+  <path d="M78 88 Q96 64 128 60" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" opacity="0.65"/>
+  <circle cx="192" cy="70" r="5" fill="#FFD54F"/>
+  <path d="M64 60 L68 70 L78 74 L68 78 L64 88 L60 78 L50 74 L60 70 Z" fill="#FFD54F"/>
+</svg>

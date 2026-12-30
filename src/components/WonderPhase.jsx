@@ -1,82 +1,75 @@
-import { useState, useEffect, useCallback } from 'react';
-import { narrate } from '../utils/audio';
-import { wonderNarration, wonderDiscoverNarration } from '../utils/narration';
-const WONDER_QUESTIONS = [
-  {
-    question: "If you had 47 stars, could you write that number in words?",
-    subtext: "What if there's a secret code to turn numbers into words?",
-    emoji: "⭐",
-    bgEmojis: ["⭐", "✨", "🌟", "💫"],
-  },
-  {
-    question: "What if numbers could talk? What would 'sixty-seven' look like?",
-    subtext: "Every number has a name — and a hidden shape made of tens and ones!",
-    emoji: "🗣️",
-    bgEmojis: ["🔢", "🗣️", "💬", "🧩"],
-  },
-  {
-    question: "Can you guess how many blocks are hiding inside the number 83?",
-    subtext: "Numbers are like treasure chests — let's open them and see what's inside!",
-    emoji: "🧱",
-    bgEmojis: ["🧱", "🔍", "💎", "🎁"],
-  },
-  {
-    question: "If someone gave you twenty-five candies, how would you count them super fast?",
-    subtext: "There's a magical trick using groups of ten!",
-    emoji: "🍬",
-    bgEmojis: ["🍬", "🍭", "🎯", "🚀"],
-  },
-  {
-    question: "What comes after ninety-nine? And how do you write it?",
-    subtext: "The biggest number we'll explore today has a very special name!",
-    emoji: "💯",
-    bgEmojis: ["💯", "🏆", "🎉", "🌈"],
-  },
-];
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { narrate, stopNarration } from '../utils/audio';
+import { WONDER_QUESTIONS, wonderNarration, wonderDiscoverNarration } from '../utils/narration';
 
 export default function WonderPhase({ onComplete, audioEnabled }) {
   const [wonder] = useState(() => WONDER_QUESTIONS[Math.floor(Math.random() * WONDER_QUESTIONS.length)]);
   const [stage, setStage] = useState(0); // 0=intro, 1=question revealed, 2=sparkle
   const [particles, setParticles] = useState([]);
+  const discoverNarrationRef = useRef(null);
+  const discoverTimerRef = useRef(null);
+  const isLeavingRef = useRef(false);
 
   useEffect(() => {
-    // Generate floating particles
-    const p = Array.from({ length: 20 }, (_, i) => ({
+    const p = Array.from({ length: 16 }, (_, i) => ({
       id: i,
       emoji: wonder.bgEmojis[i % wonder.bgEmojis.length],
       x: Math.random() * 100,
       y: Math.random() * 100,
       delay: Math.random() * 5,
       duration: 8 + Math.random() * 12,
-      size: 1.2 + Math.random() * 1.5,
+      size: 1.2 + Math.random() * 1.2,
     }));
     setParticles(p);
   }, [wonder]);
 
   useEffect(() => {
-    // Auto-reveal stages
-    const t1 = setTimeout(() => setStage(1), 800);
-    const t2 = setTimeout(() => setStage(2), 2000);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
+    const t1 = setTimeout(() => setStage(1), 500);
+    const t2 = setTimeout(() => setStage(2), 1400);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
   }, []);
 
   useEffect(() => {
     let n = null;
-    if (audioEnabled) {
+    if (audioEnabled && !isLeavingRef.current) {
       n = narrate(wonderNarration(wonder.question, wonder.subtext), true);
     }
-    return () => { if (n) n.cancel(); };
+    return () => {
+      if (n) n.cancel();
+    };
   }, [wonder, audioEnabled]);
 
+  // Ensure discover narration & timer are cancelled if user skips or unmounts
+  useEffect(() => {
+    return () => {
+      if (discoverTimerRef.current) clearTimeout(discoverTimerRef.current);
+      if (discoverNarrationRef.current) discoverNarrationRef.current.cancel();
+      stopNarration();
+    };
+  }, []);
+
   const handleDiscover = useCallback(() => {
-    if (audioEnabled) narrate(wonderDiscoverNarration(), true);
-    setTimeout(() => onComplete(), 600);
+    if (isLeavingRef.current) return;
+    isLeavingRef.current = true;
+    stopNarration();
+
+    if (audioEnabled) {
+      discoverNarrationRef.current = narrate(wonderDiscoverNarration(), true);
+      discoverTimerRef.current = setTimeout(() => {
+        if (discoverNarrationRef.current) discoverNarrationRef.current.cancel();
+        onComplete();
+      }, 900);
+    } else {
+      onComplete();
+    }
   }, [onComplete, audioEnabled]);
 
   return (
     <div className="wonder-phase">
-      {/* Floating particles */}
-      <div className="wonder-particles">
+      <div className="wonder-particles" aria-hidden="true">
         {particles.map(p => (
           <span
             key={p.id}
@@ -94,15 +87,12 @@ export default function WonderPhase({ onComplete, audioEnabled }) {
         ))}
       </div>
 
-      {/* Main content */}
       <div className="wonder-content">
-        {/* Big question mark */}
         <div className={`wonder-qmark ${stage >= 1 ? 'revealed' : ''}`}>
           <span className="wonder-qmark-icon">?</span>
           <div className="wonder-qmark-glow" />
         </div>
 
-        {/* Mascot */}
         <div className={`wonder-mascot ${stage >= 1 ? 'visible' : ''}`}>
           <div className="mascot thinking">🐻</div>
           <div className="speech-bubble wonder-bubble">
@@ -110,21 +100,19 @@ export default function WonderPhase({ onComplete, audioEnabled }) {
           </div>
         </div>
 
-        {/* Wonder question */}
         <div className={`wonder-question-card ${stage >= 1 ? 'visible' : ''}`}>
           <div className="wonder-emoji">{wonder.emoji}</div>
           <h2 className="wonder-question-text">{wonder.question}</h2>
           <p className="wonder-subtext">{wonder.subtext}</p>
         </div>
 
-        {/* Discover button */}
         <button
           className={`btn btn-wonder ${stage >= 2 ? 'visible' : ''}`}
           onClick={handleDiscover}
           id="discover-btn"
         >
           <span className="wonder-btn-sparkle">✨</span>
-          Let's Discover!
+          Let&apos;s Discover!
           <span className="wonder-btn-sparkle">✨</span>
         </button>
       </div>
