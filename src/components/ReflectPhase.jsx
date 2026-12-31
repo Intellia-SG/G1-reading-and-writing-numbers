@@ -1,24 +1,34 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { numberToWord } from '../utils/numberWords';
-import { narrate, speak, sounds } from '../utils/audio';
-import { reflectCorrectNarration } from '../utils/narration';
+import { WORLDS } from '../utils/questionBank';
+import { narrate, speak, stopNarration, sounds } from '../utils/audio';
+import { reflectCorrectNarration, getReflectStepNarration } from '../utils/narration';
 
 const REFLECT_QUESTIONS = [
-  { q: "What does the number 35 mean?", options: [
-    { text: "3 tens and 5 ones", correct: true, emoji: "🧱" },
-    { text: "35 ones only", correct: false, emoji: "❌" },
-    { text: "5 tens and 3 ones", correct: false, emoji: "🔄" },
-  ]},
-  { q: "How do you write 'seventy-eight' as a numeral?", options: [
-    { text: "87", correct: false, emoji: "🔄" },
-    { text: "78", correct: true, emoji: "✅" },
-    { text: "708", correct: false, emoji: "❌" },
-  ]},
-  { q: "Which is bigger: 49 or 94?", options: [
-    { text: "49", correct: false, emoji: "📉" },
-    { text: "94", correct: true, emoji: "📈" },
-    { text: "They are the same", correct: false, emoji: "❌" },
-  ]},
+  {
+    q: 'What does the number 35 mean?',
+    options: [
+      { text: '3 tens and 5 ones', correct: true, emoji: '🧱' },
+      { text: '35 ones only', correct: false, emoji: '❌' },
+      { text: '5 tens and 3 ones', correct: false, emoji: '🔄' },
+    ],
+  },
+  {
+    q: "How do you write 'seventy-eight' as a numeral?",
+    options: [
+      { text: '87', correct: false, emoji: '🔄' },
+      { text: '78', correct: true, emoji: '✅' },
+      { text: '708', correct: false, emoji: '❌' },
+    ],
+  },
+  {
+    q: 'Which is bigger: 49 or 94?',
+    options: [
+      { text: '49', correct: false, emoji: '📉' },
+      { text: '94', correct: true, emoji: '📈' },
+      { text: 'They are the same', correct: false, emoji: '❌' },
+    ],
+  },
 ];
 
 const CONFIDENCE_LEVELS = [
@@ -31,15 +41,38 @@ export default function ReflectPhase({ stats, onRestart, onGoHome, audioEnabled 
   const [step, setStep] = useState(0); // 0=teach, 1=favorite, 2=confidence, 3=certificate
   const [teachIdx, setTeachIdx] = useState(0);
   const [teachAnswered, setTeachAnswered] = useState(false);
+  const [selectedOptIdx, setSelectedOptIdx] = useState(null);
   const [teachCorrect, setTeachCorrect] = useState(0);
   const [favNum, setFavNum] = useState(null);
   const [confidence, setConfidence] = useState(null);
   const [showConfetti, setShowConfetti] = useState(false);
   const [confettiPieces, setConfettiPieces] = useState([]);
+  const timerRef = useRef(null);
 
   const { score = 0, totalAnswered = 0, xp = 0, maxStreak = 0, worldResults = {} } = stats || {};
   const pct = totalAnswered > 0 ? Math.round((score / totalAnswered) * 100) : 0;
+  const maxPossibleStars = Math.max(WORLDS.length * 3, 3);
   const totalStars = Object.values(worldResults).reduce((a, r) => a + (r.stars || 0), 0);
+  const certStars = totalStars === 0 ? 0 : Math.min(3, Math.ceil((totalStars / maxPossibleStars) * 3));
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      stopNarration();
+    };
+  }, []);
+
+  // Narrate the active reflection step
+  useEffect(() => {
+    let n = null;
+    if (audioEnabled) {
+      const qText = step === 0 ? REFLECT_QUESTIONS[teachIdx]?.q : null;
+      n = narrate(getReflectStepNarration(step, qText), true);
+    }
+    return () => {
+      if (n) n.cancel();
+    };
+  }, [step, teachIdx, audioEnabled]);
 
   useEffect(() => {
     if (showConfetti) {
@@ -55,9 +88,12 @@ export default function ReflectPhase({ stats, onRestart, onGoHome, audioEnabled 
     }
   }, [showConfetti]);
 
-  const handleTeachAnswer = useCallback((option) => {
+  const handleTeachAnswer = useCallback((option, optIdx) => {
     if (teachAnswered) return;
     setTeachAnswered(true);
+    setSelectedOptIdx(optIdx);
+    stopNarration();
+
     if (option.correct) {
       setTeachCorrect(c => c + 1);
       sounds.correct();
@@ -65,8 +101,11 @@ export default function ReflectPhase({ stats, onRestart, onGoHome, audioEnabled 
     } else {
       sounds.wrong();
     }
-    setTimeout(() => {
+
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
       setTeachAnswered(false);
+      setSelectedOptIdx(null);
       if (teachIdx + 1 < REFLECT_QUESTIONS.length) {
         setTeachIdx(i => i + 1);
       } else {
@@ -77,14 +116,17 @@ export default function ReflectPhase({ stats, onRestart, onGoHome, audioEnabled 
 
   const handleFavSelect = useCallback((num) => {
     setFavNum(num);
-    if (audioEnabled) speak(`${num}, ${numberToWord(num)}`, true);
+    sounds.click();
+    speak(numberToWord(num), audioEnabled);
   }, [audioEnabled]);
 
   const handleConfidenceSelect = useCallback((idx) => {
     setConfidence(idx);
+    stopNarration();
     sounds.badge();
     setShowConfetti(true);
-    setTimeout(() => setStep(3), 1000);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setStep(3), 900);
   }, []);
 
   // Step 0: Teach the Mascot
@@ -98,22 +140,31 @@ export default function ReflectPhase({ stats, onRestart, onGoHome, audioEnabled 
         </div>
         <div className="reflect-card">
           <div className="reflect-mascot-row">
-            <div className="mascot thinking" style={{ width: 70, height: 70, fontSize: '2rem' }}>🐻</div>
-            <div className="speech-bubble" style={{ maxWidth: 280 }}>
+            <div className="mascot thinking reflect-mascot-icon">🐻</div>
+            <div className="speech-bubble reflect-speech-bubble">
               Can you help me? {rq.q}
             </div>
           </div>
           <div className="reflect-options">
-            {rq.options.map((opt, i) => (
-              <button key={i}
-                className={`reflect-option ${teachAnswered ? (opt.correct ? 'correct' : 'wrong') : ''}`}
-                onClick={() => handleTeachAnswer(opt)}
-                disabled={teachAnswered}
-              >
-                <span className="reflect-option-emoji">{opt.emoji}</span>
-                <span>{opt.text}</span>
-              </button>
-            ))}
+            {rq.options.map((opt, i) => {
+              let cls = 'reflect-option';
+              if (teachAnswered) {
+                if (opt.correct) cls += ' correct';
+                else if (i === selectedOptIdx) cls += ' wrong';
+              }
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={cls}
+                  onClick={() => handleTeachAnswer(opt, i)}
+                  disabled={teachAnswered}
+                >
+                  <span className="reflect-option-emoji">{opt.emoji}</span>
+                  <span>{opt.text}</span>
+                </button>
+              );
+            })}
           </div>
           <div className="reflect-progress">
             {REFLECT_QUESTIONS.map((_, i) => (
@@ -135,8 +186,12 @@ export default function ReflectPhase({ stats, onRestart, onGoHome, audioEnabled 
           <p style={{ color: 'var(--text-secondary)', marginBottom: 20 }}>Pick your favorite number!</p>
           <div className="fav-num-grid">
             {favNums.map(n => (
-              <button key={n} className={`fav-num-btn ${favNum === n ? 'selected' : ''}`}
-                onClick={() => handleFavSelect(n)}>
+              <button
+                key={n}
+                type="button"
+                className={`fav-num-btn ${favNum === n ? 'selected' : ''}`}
+                onClick={() => handleFavSelect(n)}
+              >
                 {n}
               </button>
             ))}
@@ -154,16 +209,16 @@ export default function ReflectPhase({ stats, onRestart, onGoHome, audioEnabled 
               </div>
               <div className="fav-num-blocks">
                 {Array.from({ length: Math.floor(favNum / 10) }, (_, i) => (
-                  <div key={`t${i}`} className="ten-stick" style={{ height: 50, width: 20 }} />
+                  <div key={`t${i}`} className="ten-stick journal-stick" />
                 ))}
                 {Array.from({ length: favNum % 10 }, (_, i) => (
-                  <div key={`o${i}`} className="unit-cube" style={{ width: 20, height: 20 }} />
+                  <div key={`o${i}`} className="unit-cube journal-cube" />
                 ))}
               </div>
             </div>
           )}
           {favNum !== null && (
-            <button className="btn btn-primary" onClick={() => setStep(2)} style={{ marginTop: 20 }}>
+            <button type="button" className="btn btn-primary" onClick={() => setStep(2)} style={{ marginTop: 20 }}>
               Continue →
             </button>
           )}
@@ -181,8 +236,13 @@ export default function ReflectPhase({ stats, onRestart, onGoHome, audioEnabled 
           <p style={{ color: 'var(--text-secondary)', marginBottom: 24 }}>Be honest — every answer is great!</p>
           <div className="confidence-grid">
             {CONFIDENCE_LEVELS.map((c, i) => (
-              <button key={i} className={`confidence-btn ${confidence === i ? 'selected' : ''}`}
-                onClick={() => handleConfidenceSelect(i)} style={{ '--conf-color': c.color }}>
+              <button
+                key={i}
+                type="button"
+                className={`confidence-btn ${confidence === i ? 'selected' : ''}`}
+                onClick={() => handleConfidenceSelect(i)}
+                style={{ '--conf-color': c.color }}
+              >
                 <span className="confidence-emoji">{c.emoji}</span>
                 <span className="confidence-label">{c.label}</span>
               </button>
@@ -194,15 +254,19 @@ export default function ReflectPhase({ stats, onRestart, onGoHome, audioEnabled 
   }
 
   // Step 3: Certificate / Results
+  const worldResultEntries = Object.entries(worldResults);
+
   return (
     <div className="reflect-phase">
-      {/* Confetti */}
       {showConfetti && (
-        <div className="confetti-container">
+        <div className="confetti-container" aria-hidden="true">
           {confettiPieces.map(p => (
             <div key={p.id} className="confetti-piece" style={{
-              left: `${p.x}%`, animationDelay: `${p.delay}s`,
-              backgroundColor: p.color, width: p.size, height: p.size,
+              left: `${p.x}%`,
+              animationDelay: `${p.delay}s`,
+              backgroundColor: p.color,
+              width: p.size,
+              height: p.size,
               animationDuration: `${p.duration}s`,
             }} />
           ))}
@@ -214,20 +278,17 @@ export default function ReflectPhase({ stats, onRestart, onGoHome, audioEnabled 
         <h2 className="cert-title">Journey Complete!</h2>
         <p className="cert-subtitle">You finished all 5 phases!</p>
 
-        {/* Score circle */}
         <div className="score-circle">
           <span className="score-number">{pct}%</span>
           <span className="score-label">{score}/{totalAnswered}</span>
         </div>
 
-        {/* Stars */}
-        <div style={{ fontSize: '2rem', display: 'flex', gap: 8, justifyContent: 'center', margin: '16px 0' }}>
+        <div className="cert-stars-row">
           {[1, 2, 3].map(i => (
-            <span key={i} style={{ opacity: i <= Math.ceil(totalStars / 3) ? 1 : 0.2 }}>⭐</span>
+            <span key={i} style={{ opacity: i <= certStars ? 1 : 0.2 }}>⭐</span>
           ))}
         </div>
 
-        {/* Stats */}
         <div className="cert-stats">
           <div className="cert-stat">
             <div className="cert-stat-value" style={{ color: 'var(--gold)' }}>{xp}</div>
@@ -243,29 +304,31 @@ export default function ReflectPhase({ stats, onRestart, onGoHome, audioEnabled 
           </div>
         </div>
 
-        {/* World results */}
-        <div className="cert-worlds">
-          {Object.entries(worldResults).map(([id, r]) => (
-            <div key={id} className="cert-world-item">
-              <span>{['🏡', '🏔️', '🚀'][id]}</span>
-              <span>{r.score}/{r.total}</span>
-              <span>{Array.from({ length: 3 }, (_, i) => i < r.stars ? '⭐' : '☆').join('')}</span>
-            </div>
-          ))}
-        </div>
+        {worldResultEntries.length > 0 && (
+          <div className="cert-worlds">
+            {worldResultEntries.map(([id, r]) => {
+              const world = WORLDS.find(w => w.id === Number(id));
+              return (
+                <div key={id} className="cert-world-item">
+                  <span className="cert-world-name">{world ? `${world.icon} ${world.name}` : `World ${Number(id) + 1}`}</span>
+                  <span>{r.score}/{r.total}</span>
+                  <span>{Array.from({ length: 3 }, (_, i) => i < r.stars ? '⭐' : '☆').join('')}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
-        {/* Mascot */}
-        <div className="mascot-container" style={{ marginTop: 16 }}>
-          <div className="mascot happy" style={{ width: 80, height: 80, fontSize: '2rem' }}>🐻</div>
-          <div className="speech-bubble">
+        <div className="mascot-container" style={{ marginTop: 18 }}>
+          <div className="mascot happy reflect-mascot-icon">🐻</div>
+          <div className="speech-bubble reflect-speech-bubble">
             {pct >= 80 ? 'Incredible! You are a Number Master! 🏆' : pct >= 50 ? 'Great effort! Keep practicing! 💪' : 'Good start! Try again to improve! 📚'}
           </div>
         </div>
 
-        {/* Actions */}
-        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center', marginTop: 24 }}>
-          <button className="btn btn-primary btn-lg" onClick={onRestart}>🔄 Practice Again</button>
-          <button className="btn btn-secondary" onClick={onGoHome}>🏠 Home</button>
+        <div className="cert-actions">
+          <button type="button" className="btn btn-primary btn-lg" onClick={onRestart}>🔄 Practice Again</button>
+          <button type="button" className="btn btn-secondary" onClick={onGoHome}>🏠 Home</button>
         </div>
       </div>
     </div>

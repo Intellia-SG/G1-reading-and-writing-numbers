@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import IntroScreen from './components/IntroScreen';
 import WonderPhase from './components/WonderPhase';
 import StoryPhase from './components/StoryPhase';
@@ -6,6 +6,7 @@ import SimulatePhase from './components/SimulatePhase';
 import PlayPhase from './components/PlayPhase';
 import ReflectPhase from './components/ReflectPhase';
 import FloatingNumbers from './components/FloatingNumbers';
+import { stopNarration } from './utils/audio';
 
 const PHASES = [
   { id: 'wonder', label: 'Wonder', icon: '🔍', num: '01' },
@@ -18,7 +19,19 @@ const PHASES = [
 const STORAGE_KEY = 'intellia_rw_numbers_v2';
 
 function saveProgress(state) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, timestamp: Date.now() }));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, timestamp: Date.now() }));
+  } catch {
+    // ignore storage restrictions (e.g., private mode or iframe sandbox)
+  }
+}
+
+function clearProgress() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore storage restrictions
+  }
 }
 
 export default function App() {
@@ -27,22 +40,48 @@ export default function App() {
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [playStats, setPlayStats] = useState(null);
 
-  const goHome = useCallback(() => setPhase('intro'), []);
+  // Immediately stop any active narration whenever switching/skipping phases or muting
+  const navigateToPhase = useCallback((nextPhase) => {
+    stopNarration();
+    setPhase(nextPhase);
+  }, []);
 
-  const handleWonderComplete = useCallback(() => setPhase('story'), []);
-  const handleStoryComplete = useCallback(() => setPhase('simulate'), []);
-  const handleSimulateComplete = useCallback(() => setPhase('play'), []);
+  useEffect(() => {
+    if (!audioEnabled) {
+      stopNarration();
+    }
+  }, [audioEnabled]);
+
+  const goHome = useCallback(() => navigateToPhase('intro'), [navigateToPhase]);
+  const handleWonderComplete = useCallback(() => navigateToPhase('story'), [navigateToPhase]);
+  const handleStoryComplete = useCallback(() => navigateToPhase('simulate'), [navigateToPhase]);
+  const handleSimulateComplete = useCallback(() => navigateToPhase('play'), [navigateToPhase]);
 
   const handlePlayComplete = useCallback((stats) => {
+    stopNarration();
     setPlayStats(stats);
     saveProgress({ phase: 'reflect', stats });
     setPhase('reflect');
   }, []);
 
   const handleRestart = useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY);
-    setPhase('intro');
+    clearProgress();
     setPlayStats(null);
+    navigateToPhase('intro');
+  }, [navigateToPhase]);
+
+  const handleToggleAudio = useCallback(() => {
+    setAudioEnabled((prev) => {
+      if (prev) stopNarration();
+      return !prev;
+    });
+  }, []);
+
+  const handleKeyActivate = useCallback((e, action) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      action();
+    }
   }, []);
 
   const currentPhaseIndex = PHASES.findIndex(p => p.id === phase);
@@ -51,16 +90,17 @@ export default function App() {
     <>
       <FloatingNumbers />
       {!hasStarted && (
-        <div 
+        <div
+          className="tap-start-overlay"
           onClick={() => setHasStarted(true)}
-          style={{
-            position: 'fixed', inset: 0, zIndex: 9999, 
-            display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center',
-            background: 'var(--bg-blue)', color: 'white', cursor: 'pointer'
-          }}
+          onKeyDown={(e) => handleKeyActivate(e, () => setHasStarted(true))}
+          role="button"
+          tabIndex={0}
+          aria-label="Tap to start learning"
         >
-          <div style={{ fontSize: '4rem', marginBottom: '20px' }}>🚀</div>
-          <h1 style={{ fontSize: '2.5rem', fontFamily: 'var(--font-heading)' }}>Tap to Start!</h1>
+          <div className="tap-start-icon">🚀</div>
+          <h1 className="tap-start-title">Reading &amp; Writing Numbers</h1>
+          <p className="tap-start-subtitle">Tap anywhere to start!</p>
         </div>
       )}
       <div className="app-container">
@@ -68,19 +108,21 @@ export default function App() {
         {phase !== 'intro' && (
           <header className="journey-bar">
             <button className="home-btn-nav" onClick={goHome} aria-label="Go home" title="Home">
-              🏠 Home
+              <span aria-hidden="true">🏠</span>
+              <span className="home-btn-text">Home</span>
             </button>
 
             <nav className="journey-steps" aria-label="Phase navigation">
               {PHASES.map((p, i) => (
-                <div 
-                  key={p.id} 
+                <div
+                  key={p.id}
                   className={`journey-step ${p.id === phase ? 'active' : i < currentPhaseIndex ? 'completed' : ''}`}
-                  onClick={() => setPhase(p.id)}
+                  onClick={() => navigateToPhase(p.id)}
+                  onKeyDown={(e) => handleKeyActivate(e, () => navigateToPhase(p.id))}
                   role="button"
                   tabIndex={0}
                   aria-label={`Jump to ${p.label} phase`}
-                  style={{ cursor: 'pointer' }}
+                  aria-current={p.id === phase ? 'step' : undefined}
                 >
                   <div className="journey-step-dot">
                     {i < currentPhaseIndex ? '✓' : p.num}
@@ -94,10 +136,11 @@ export default function App() {
             </nav>
 
             <button
-              onClick={() => setAudioEnabled(a => !a)}
+              onClick={handleToggleAudio}
               className="audio-toggle-btn-nav"
-              aria-label="Toggle audio"
-              title="Toggle Audio"
+              aria-label={audioEnabled ? 'Mute audio' : 'Unmute audio'}
+              aria-pressed={!audioEnabled}
+              title={audioEnabled ? 'Mute Audio' : 'Unmute Audio'}
             >
               {audioEnabled ? '🔊' : '🔇'}
             </button>
@@ -107,8 +150,8 @@ export default function App() {
         {/* Phases */}
         {phase === 'intro' && (
           <IntroScreen
-            onStart={() => setPhase('wonder')}
-            onSelectPhase={(pId) => setPhase(pId)}
+            onStart={() => navigateToPhase('wonder')}
+            onSelectPhase={navigateToPhase}
           />
         )}
 

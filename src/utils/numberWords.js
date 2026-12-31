@@ -1,7 +1,9 @@
 // Number word mappings for 0-100
-const ones = ['zero','one','two','three','four','five','six','seven','eight','nine','ten',
-  'eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
-const tens = ['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+const ones = [
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+  'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen',
+];
+const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 
 export function numberToWord(n) {
   if (n < 0 || n > 100 || !Number.isInteger(n)) return '';
@@ -13,7 +15,7 @@ export function numberToWord(n) {
 }
 
 export function wordToNumber(word) {
-  const w = word.toLowerCase().trim();
+  const w = String(word || '').toLowerCase().trim();
   if (w === 'one hundred') return 100;
   for (let i = 0; i <= 100; i++) {
     if (numberToWord(i) === w) return i;
@@ -21,15 +23,21 @@ export function wordToNumber(word) {
   return -1;
 }
 
-// Generate plausible MCQ distractors
+export const ALL_NUMBER_WORDS = Array.from({ length: 101 }, (_, i) => numberToWord(i));
+
+// Generate plausible unique MCQ distractors
 export function generateDistractors(correct, count = 3, min = 0, max = 100) {
   const set = new Set();
   let attempts = 0;
-  while (set.size < count && attempts < 100) {
+  while (set.size < count && attempts < 200) {
     const offset = Math.ceil(Math.random() * 5) * (Math.random() > 0.5 ? 1 : -1);
     const d = correct + offset;
     if (d >= min && d <= max && d !== correct) set.add(d);
     attempts++;
+  }
+  // Deterministic fallback if random loop didn't fill
+  for (let d = min; set.size < count && d <= max; d++) {
+    if (d !== correct) set.add(d);
   }
   return [...set];
 }
@@ -44,6 +52,6 @@ export function shuffle(arr) {
   return a;
 }
 
-// Singapore context names
-export const sgNames = ['Megan','Wei Ming','Priya','Raju','Ahmad','Siti','Li Hua','Arjun','Kavitha','Zhi Hao'];
-export const sgObjects = ['apples','stickers','marbles','crayons','stars','books','toys','coins','shells','flowers'];
+// Singapore context names & objects
+export const sgNames = ['Megan', 'Wei Ming', 'Priya', 'Raju', 'Ahmad', 'Siti', 'Li Hua', 'Arjun', 'Kavitha', 'Zhi Hao'];
+export const sgObjects = ['apples', 'stickers', 'marbles', 'crayons', 'stars', 'books', 'toys', 'coins', 'shells', 'flowers'];
